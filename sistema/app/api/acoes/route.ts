@@ -5,7 +5,16 @@ import { hojeISO, dataBR, brl } from "@/lib/store";
 import { enviarPushParaCondominio, enviarPushParaSindico, enviarPushParaUsuarios } from "@/lib/push";
 import type { DadosCondominio } from "@/lib/types";
 
+// Oferta atual (desde 10/12/2026): 3 meses grátis, depois R$ 97/mês —
+// o plano do Mercado Pago tem trial de 90 dias e migra sozinho para R$ 97.
+// O plano promocional antigo (R$ 9,90) NÃO é mais oferecido a novos
+// cadastros, mas continua ativo no MP para quem já assinou por ele.
 const PLANOS_MP = {
+  trial: {
+    id: "889f5af67d7c4e81b21f435b2b835e48",
+    initPoint:
+      "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=889f5af67d7c4e81b21f435b2b835e48",
+  },
   promocional: {
     id: "b6d59f07efcd4142b013b9d2f7519261",
     initPoint:
@@ -319,8 +328,14 @@ export async function POST(req: NextRequest) {
         return Response.json({ ok: false, erro: "Essa cobrança não é da sua unidade." }, { status: 403 });
       }
       if (boleto.status === "pago") return Response.json({ ok: false, erro: "Essa cobrança já foi confirmada." }, { status: 400 });
+      // Comprovante é obrigatório: sem ele o morador marcaria como pago
+      // sem prova e o síndico receberia "pagamento marcado" sem nada para conferir.
+      const comprovanteUrl = typeof args.comprovanteUrl === "string" ? args.comprovanteUrl.trim() : "";
+      if (!comprovanteUrl) {
+        return Response.json({ ok: false, erro: "Envie o comprovante para marcar como pago." }, { status: 400 });
+      }
       boleto.status = "aguardando";
-      boleto.comprovanteUrl = (args.comprovanteUrl as string) || null;
+      boleto.comprovanteUrl = comprovanteUrl;
       await salvar();
       // Avisa o síndico que o morador marcou como pago (não trava se falhar).
       if (!ehSindico) {
@@ -435,7 +450,13 @@ export async function POST(req: NextRequest) {
       if (votacao.votos.some((v) => v.moradorId === eu.id)) {
         return Response.json({ ok: false, erro: "Você já votou nesta votação." }, { status: 400 });
       }
-      votacao.votos.push({ moradorId: eu.id, moradorNome: eu.nome, opcao: Number(args.opcao) });
+      // A opção tem que existir: voto com 99, -1 ou NaN corrompia a ata
+      // (contava no total e em nenhuma opção).
+      const opcao = Number(args.opcao);
+      if (!Number.isInteger(opcao) || opcao < 0 || opcao >= votacao.opcoes.length) {
+        return Response.json({ ok: false, erro: "Opção inválida." }, { status: 400 });
+      }
+      votacao.votos.push({ moradorId: eu.id, moradorNome: eu.nome, opcao });
       await salvar();
       return Response.json({ ok: true });
     }
@@ -716,18 +737,46 @@ export async function POST(req: NextRequest) {
     // ---------- Assinatura ----------
     case "assinarMercadoPago": {
       if (!ehSindico) return Response.json({ ok: false, erro: "Só o síndico assina o plano." }, { status: 403 });
-      const plano = args.plano === "mensal" ? PLANOS_MP.mensal : PLANOS_MP.promocional;
+      const plano = args.plano === "mensal" ? PLANOS_MP.mensal : PLANOS_MP.trial;
       return Response.json({ ok: true, initPoint: plano.initPoint, planoId: plano.id });
     }
     case "cancelarAssinatura": {
       if (!ehSindico) return Response.json({ ok: false, erro: "Só o síndico cancela a assinatura." }, { status: 403 });
+      // Cancela de verdade no Mercado Pago: antes, só o status local
+      // mudava e o preapproval continuava cobrando — e o webhook podia
+      // reativar o condomínio sozinho. O cancelamento local SEMPRE acontece;
+      // se não der para cancelar no MP (sem preapproval, sem token ou erro
+      // na API), o campo mpPendente avisa que ficou pendente por lá.
+      let mpPendente = false;
+      const preapprovalId = dados.condominio.assinaturaPreapprovalId;
+      const tokenMP = process.env.MP_ACCESS_TOKEN;
+      if (preapprovalId && tokenMP) {
+        try {
+          const resMP = await fetch(`https://api.mercadopago.com/preapproval/${preapprovalId}`, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${tokenMP}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "cancelled" }),
+            cache: "no-store",
+          });
+          if (!resMP.ok) {
+            mpPendente = true;
+            console.error("cancelarAssinatura: MP devolveu", resMP.status, "para o preapproval", preapprovalId);
+          }
+        } catch (e) {
+          mpPendente = true;
+          console.error("cancelarAssinatura: falha ao cancelar no MP:", e);
+        }
+      } else if (preapprovalId && !tokenMP) {
+        mpPendente = true;
+        console.error("cancelarAssinatura: MP_ACCESS_TOKEN não configurado — cancelamento no MP pendente para o preapproval", preapprovalId);
+      }
       dados.condominio.assinaturaStatus = "cancelada";
       const condominios = await listarCondominios();
       const c = condominios.find((x) => x.id === dados.condominio.id);
       if (c) c.assinaturaStatus = "cancelada";
       await salvarCondominios(condominios);
       await salvar();
-      return Response.json({ ok: true });
+      return Response.json({ ok: true, mpPendente });
     }
     // ---------- Dados do condomínio ----------
     case "renomearCondominio": {

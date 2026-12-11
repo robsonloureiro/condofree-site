@@ -35,6 +35,19 @@ export async function POST(req: NextRequest) {
   if (!usuario) return Response.json({ ok: true, usuarioNaoEncontrado: true });
   const dados = await carregarDados(usuario.condominioId);
   if (!dados) return Response.json({ ok: true, condominioNaoEncontrado: true });
+  // Cancelamento não se desfaz sozinho: se a assinatura está cancelada E a
+  // notificação é do MESMO preapproval que foi cancelado (ex.: renovação
+  // em trânsito), ignora. Um preapproval DIFERENTE é uma nova assinatura
+  // (o condomínio assinou de novo) e pode ativar normalmente — a ativação
+  // só acontece por este webhook, então bloquear por status sozinho
+  // impediria qualquer reassinatura.
+  if (
+    dados.condominio.assinaturaStatus === "cancelada" &&
+    dados.condominio.assinaturaPreapprovalId &&
+    dados.condominio.assinaturaPreapprovalId === String(id)
+  ) {
+    return Response.json({ ok: true, ignorado: true, motivo: "assinatura-cancelada" });
+  }
   dados.condominio.assinaturaStatus = "ativa";
   dados.condominio.assinaturaPreapprovalId = String(id);
   dados.condominio.assinaturaPlanoId = String(pre.preapproval_plan_id || "");

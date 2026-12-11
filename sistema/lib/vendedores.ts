@@ -8,12 +8,17 @@ export { hashSenha, verificaSenha };
 
 // ---------- Constantes da comissão ----------
 // O vendedor ganha 50% de cada mensalidade PAGA nos primeiros 24 meses.
-// Promo: R$ 9,90/mês nos 3 primeiros meses; depois R$ 97/mês.
+// Oferta atual (desde 10/12/2026): 3 meses grátis (R$ 0), depois R$ 97/mês.
+// A promo antiga (R$ 9,90/mês nos 3 primeiros meses) não é mais oferecida,
+// mas os condomínios que já estão nela continuam pagando R$ 9,90 — e a
+// comissão deles continua sendo 50% de R$ 9,90 até migrarem.
 export const COMISSAO_TAXA = 0.5;
 export const COMISSAO_MESES = 24;
 export const COMISSAO_MESES_PROMO = 3;
+export const PLANO_TRIAL_ID = "889f5af67d7c4e81b21f435b2b835e48";
 export const PLANO_PROMOCIONAL_ID = "b6d59f07efcd4142b013b9d2f7519261";
 export const PLANO_MENSAL_ID = "c70e5c528b6f4bad8b11a517cdeca831";
+export const PRECO_TRIAL = 0;
 export const PRECO_PROMOCIONAL = 9.9;
 export const PRECO_MENSAL = 97;
 
@@ -124,16 +129,24 @@ export function definirCookieSessaoVendedor(token: string) {
 // da assinatura, para os meses JÁ DECORRIDOS (ganho): se o condomínio está
 // no plano promocional agora, os meses decorridos foram promocionais.
 export function valorMensalidadeNoMes(condominio: Condominio, mes: number): number {
+  // Condomínio preso na promo antiga: todos os meses foram a R$ 9,90.
   if (condominio.assinaturaPlanoId === PLANO_PROMOCIONAL_ID) return PRECO_PROMOCIONAL;
+  // Plano atual (3 meses grátis): meses 1-3 a R$ 0, depois R$ 97.
+  if (condominio.assinaturaPlanoId === PLANO_TRIAL_ID) {
+    return mes <= COMISSAO_MESES_PROMO ? PRECO_TRIAL : PRECO_MENSAL;
+  }
+  // Plano mensal direto: R$ 97 desde o mês 1 (já usou o trial ou assinou direto).
+  if (condominio.assinaturaPlanoId === PLANO_MENSAL_ID) return PRECO_MENSAL;
   if (mes <= COMISSAO_MESES_PROMO) return PRECO_PROMOCIONAL;
   return PRECO_MENSAL;
 }
 
 // Valor da mensalidade no mês m para a PROJEÇÃO (meses futuros e total
-// cheio): o caminho padrão é promo nos 3 primeiros meses e R$ 97 depois.
-// É o que dá R$ 1.033,35 de comissão por condomínio nos 24 meses.
+// cheio): o caminho padrão é o trial — 3 meses grátis (R$ 0) e R$ 97 depois.
+// É o que dá R$ 1.018,50 de comissão por condomínio nos 24 meses
+// (21 × R$ 48,50).
 export function valorMensalidadeProjetado(mes: number): number {
-  if (mes <= COMISSAO_MESES_PROMO) return PRECO_PROMOCIONAL;
+  if (mes <= COMISSAO_MESES_PROMO) return PRECO_TRIAL;
   return PRECO_MENSAL;
 }
 
@@ -160,7 +173,7 @@ export interface ComissaoCondominio {
   ganho: number; // comissão dos meses já decorridos (assinatura ativa)
   aReceber: number; // comissão dos meses restantes (só conta se a assinatura está ativa)
   total: number; // ganho + aReceber
-  projecaoTotal: number; // valor cheio dos 24 meses (R$ 902,70 se completar)
+  projecaoTotal: number; // valor cheio dos 24 meses (R$ 1.018,50 se completar)
 }
 
 export interface ResumoComissoes {

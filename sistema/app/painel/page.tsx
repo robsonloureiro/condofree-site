@@ -1554,10 +1554,15 @@ function PlanoTab({ estado, ehSindico, acao, setOk, setErro }: { estado: any; eh
   const condominio = estado.condominio;
   const [novoNome, setNovoNome] = useState("");
   const [copiado, setCopiado] = useState(false);
-  // Plano promocional do Mercado Pago (R$ 9,90/mês nos 3 primeiros meses).
-  // O botão de R$ 97/mês só aparece depois que o condomínio já usou a promoção.
+  // Oferta atual: 3 meses grátis, depois R$ 97/mês (plano do MP com trial).
+  // Quem já usou alguma oferta (trial, promo antiga ou mensal) e cancelou
+  // vê só o botão de R$ 97/mês — o trial é uma única vez por condomínio.
+  const PLANO_TRIAL_ID = "889f5af67d7c4e81b21f435b2b835e48";
   const PLANO_PROMOCIONAL_ID = "b6d59f07efcd4142b013b9d2f7519261";
-  const jaUsouPromo = condominio.assinaturaPlanoId === PLANO_PROMOCIONAL_ID;
+  const PLANO_MENSAL_ID = "c70e5c528b6f4bad8b11a517cdeca831";
+  const jaUsouOferta = [PLANO_TRIAL_ID, PLANO_PROMOCIONAL_ID, PLANO_MENSAL_ID].includes(
+    condominio.assinaturaPlanoId
+  );
   async function copiarCodigo() {
     try {
       await navigator.clipboard.writeText(condominio.codigoConvite);
@@ -1572,7 +1577,7 @@ function PlanoTab({ estado, ehSindico, acao, setOk, setErro }: { estado: any; eh
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2000);
   }
-  async function assinar(plano: "promocional" | "mensal") {
+  async function assinar(plano: "trial" | "mensal") {
     const d = await acao("assinarMercadoPago", { plano });
     if (d?.ok && d.initPoint) {
       window.open(d.initPoint, "_blank");
@@ -1623,19 +1628,19 @@ function PlanoTab({ estado, ehSindico, acao, setOk, setErro }: { estado: any; eh
       <div className="cartao">
         <div className="cartao-titulo"><span className="chip-icone chip-amarela pequeno">⭐</span><h2 style={{ margin: 0, fontSize: 20, color: "var(--navy)" }}>Plano e FAQ</h2></div>
         <p><strong>Status:</strong> {estado.statusAssinatura.texto}</p>
-        <p><strong>Preço:</strong> R$ 9,90/mês nos 3 primeiros meses, depois R$ 97/mês por condomínio. 14 dias grátis, sem cartão. Cancele quando quiser, sem fidelidade e sem multa.</p>
+        <p><strong>Preço:</strong> 3 meses grátis, depois R$ 97/mês por condomínio. Ao assinar, você cadastra o cartão no Mercado Pago — nada é cobrado nos 3 meses. Antes de assinar, teste 14 dias grátis, sem cartão. Cancele quando quiser, sem fidelidade e sem multa.</p>
         {condominio.assinaturaStatus !== "ativa" && ehSindico && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {jaUsouPromo ? (
+            {jaUsouOferta ? (
               <button className="btn" onClick={() => assinar("mensal")}>Assinar — R$ 97/mês</button>
             ) : (
-              <button className="btn" onClick={() => assinar("promocional")}>Assinar — R$ 9,90/mês (3 meses)</button>
+              <button className="btn" onClick={() => assinar("trial")}>Assinar — 3 meses grátis, depois R$ 97/mês</button>
             )}
           </div>
         )}
         {condominio.assinaturaStatus === "ativa" && ehSindico && (
           <button className="btn perigo" onClick={async () => {
-            if (confirm("Cancelar a assinatura? Você mantém os dados, mas não poderá criar novos itens até assinar de novo. Lembre de cancelar também no Mercado Pago.")) {
+            if (confirm("Cancelar a assinatura? Você mantém os dados, mas não poderá criar novos itens até assinar de novo.")) {
               const d = await acao("cancelarAssinatura", {});
               if (d?.ok) setOk("Assinatura cancelada. Seus dados continuam visíveis.");
             }
