@@ -217,7 +217,7 @@ export default function Cadastro() {
         </button>
         {aba === "sindico" && (
           <p style={{ color: "#5b6b7d", fontSize: 14, marginTop: 12 }}>
-            14 dias grátis, sem cartão. Depois, 3 meses grátis e R$ 97/mês. Cancele quando quiser, sem fidelidade e sem multa.
+            3 meses grátis para começar, depois R$ 97/mês. Cancele quando quiser, sem fidelidade e sem multa.
           </p>
         )}
       </form>

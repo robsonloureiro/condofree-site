@@ -1628,7 +1628,7 @@ function PlanoTab({ estado, ehSindico, acao, setOk, setErro }: { estado: any; eh
       <div className="cartao">
         <div className="cartao-titulo"><span className="chip-icone chip-amarela pequeno">⭐</span><h2 style={{ margin: 0, fontSize: 20, color: "var(--navy)" }}>Plano e FAQ</h2></div>
         <p><strong>Status:</strong> {estado.statusAssinatura.texto}</p>
-        <p><strong>Preço:</strong> 3 meses grátis, depois R$ 97/mês por condomínio. Ao assinar, você cadastra o cartão no Mercado Pago — nada é cobrado nos 3 meses. Antes de assinar, teste 14 dias grátis, sem cartão. Cancele quando quiser, sem fidelidade e sem multa.</p>
+        <p><strong>Preço:</strong> 3 meses grátis, depois R$ 97/mês por condomínio. Ao assinar, você cadastra o cartão no Mercado Pago — nada é cobrado nos 3 meses. Cancele quando quiser, sem fidelidade e sem multa.</p>
         {condominio.assinaturaStatus !== "ativa" && ehSindico && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {jaUsouOferta ? (
@@ -1649,7 +1649,7 @@ function PlanoTab({ estado, ehSindico, acao, setOk, setErro }: { estado: any; eh
       </div>
       <div className="cartao">
         <div className="cartao-titulo"><span className="chip-icone chip-rosa pequeno">❓</span><h3>Perguntas frequentes</h3></div>
-        <p><strong>Posso começar agora?</strong><br />Sim. O cadastro leva 1 minuto e você já usa tudo no teste grátis de 14 dias, sem cartão.</p>
+        <p><strong>Posso começar agora?</strong><br />Sim. O cadastro leva 1 minuto e você já começa a usar, com 3 meses grátis.</p>
         <p><strong>O morador precisa baixar aplicativo?</strong><br />Não. É um link só, que funciona no celular e no computador.</p>
         <p><strong>O CondoFree recebe o valor do boleto?</strong><br />Não. O valor do boleto é do condomínio e vai para a conta do condomínio.</p>
         <p><strong>Como cancelo?</strong><br />Aqui mesmo, no botão acima, ou direto no Mercado Pago. Sem multa e sem fidelidade.</p>
