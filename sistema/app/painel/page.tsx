@@ -1719,7 +1719,7 @@ function PlanoTab({ estado, ehSindico, acao, setOk, setErro }: { estado: any; eh
       <div className="cartao">
         <div className="cartao-titulo"><span className="chip-icone chip-rosa pequeno">❓</span><h3>Perguntas frequentes</h3></div>
         <p><strong>Posso começar agora?</strong><br />Sim. O cadastro leva 1 minuto e você já começa a usar, com 3 meses grátis.</p>
-        <p><strong>O morador precisa baixar aplicativo?</strong><br />Não. É um link só, que funciona no celular e no computador.</p>
+        <p><strong>Como o morador acessa?</strong><br />Direto pelo celular ou computador, com o acesso do condomínio.</p>
         <p><strong>O CondoFree recebe o valor do boleto?</strong><br />Não. O valor do boleto é do condomínio e vai para a conta do condomínio.</p>
         <p><strong>Como cancelo?</strong><br />Aqui mesmo, no botão acima, ou direto no Mercado Pago. Sem multa e sem fidelidade.</p>
       </div>

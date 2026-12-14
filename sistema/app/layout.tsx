@@ -5,7 +5,7 @@ import RegistrarVisita from "./components/RegistrarVisita";
 
 export const metadata: Metadata = {
   title: "CondoFree — Gestão de condomínios",
-  description: "Mais controle, zero burocracia. Gestão simples para condomínios de 20 a 100 unidades.",
+  description: "Mais controle, zero burocracia. Gestão simples para o seu condomínio.",
   manifest: "/manifest.json",
   themeColor: "#0b2a4a",
   appleWebApp: { capable: true, title: "CondoFree", statusBarStyle: "default" },

@@ -139,7 +139,7 @@ export default function Login() {
             <li><IconeCalendario />Reservas de espaços</li>
             <li><IconeMegafone />Mural de avisos</li>
             <li><IconeCheck />Ocorrências com foto</li>
-            <li><IconeBoleto />2ª via de boleto</li>
+            <li><IconeBoleto />Cobranças com Pix</li>
             <li><IconeGrafico />Votações e enquetes</li>
             <li><IconeMoradores />Cadastro de moradores</li>
             <li><IconeFinanceiro />Financeiro simples</li>
