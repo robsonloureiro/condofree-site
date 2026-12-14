@@ -161,6 +161,32 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
   margin: 12px 0;
   font-weight: 600;
 }
+.banner-assinar {
+  background: var(--navy);
+  color: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.banner-assinar .banner-assinar-texto { flex: 1; min-width: 220px; }
+.banner-assinar strong { font-size: 17px; }
+.banner-assinar .banner-assinar-btn {
+  background: #8ce65a;
+  color: var(--navy);
+  font-size: 17px;
+  padding: 14px 22px;
+  white-space: nowrap;
+}
+.banner-assinar .banner-assinar-btn:hover { background: #7ad64c; }
+.banner-assinar.suave { background: var(--amber-bg); color: var(--amber); }
+.banner-assinar.suave .banner-assinar-btn { background: var(--green); color: #fff; }
+.banner-assinar.suave .banner-assinar-btn:hover { background: var(--green-dark); }
+button.selo { border: 0; font-family: inherit; }
+button.selo:hover { background: #c9ddff; }
 .barra-inferior { display: none; }
 .gaveta { display: none; }
 .gaveta-fundo { display: none; }

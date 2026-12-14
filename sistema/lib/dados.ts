@@ -88,13 +88,13 @@ export function statusAssinatura(condominio: Condominio): {
   }
   const fim = new Date(condominio.trialFim);
   const dias = Math.ceil((fim.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-  if (dias < 0) return { texto: "Teste grátis encerrado", diasRestantes: 0 };
-  return { texto: `Em teste grátis até ${fim.toLocaleDateString("pt-BR")} — faltam ${dias} dia(s)`, diasRestantes: dias };
+  if (dias < 0) return { texto: "Acesso grátis encerrado", diasRestantes: 0 };
+  return { texto: `Acesso grátis até ${fim.toLocaleDateString("pt-BR")} — faltam ${dias} dia(s)`, diasRestantes: dias };
 }
 
 export function erroCriacaoBloqueada(): Response {
   return Response.json(
-    { ok: false, erro: "O teste grátis acabou. Assine o CondoFree para continuar criando." },
+    { ok: false, erro: "Seu acesso grátis acabou. Assine o CondoFree para continuar criando." },
     { status: 403 }
   );
 }

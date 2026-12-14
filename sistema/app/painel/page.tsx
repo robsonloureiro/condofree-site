@@ -145,6 +145,37 @@ export default function Painel() {
   const temPendencia = reservasPendentes + ocorrenciasAbertas + votacoesAbertas > 0;
   const emTrial = estado.condominio.assinaturaStatus === "trial";
   const diasTrial = estado.statusAssinatura.diasRestantes;
+  // Assinatura em 1 clique (pedido do Robson, 14/12/2026): quando o acesso
+  // grátis acaba, o botão de assinar fica no topo do painel, sem precisar
+  // caçar na aba Plano. Mesma regra de bloqueio do servidor (podeCriar).
+  const assinaturaAtiva = estado.condominio.assinaturaStatus === "ativa";
+  const trialEncerrado = emTrial && new Date(estado.condominio.trialFim).getTime() < Date.now();
+  const assinaturaCancelada = estado.condominio.assinaturaStatus === "cancelada";
+  const precisaAssinar = ehSindico && !assinaturaAtiva && (trialEncerrado || assinaturaCancelada);
+  const trialAcabando = ehSindico && emTrial && !trialEncerrado && diasTrial <= 3;
+  const jaUsouOfertaPainel = [
+    "889f5af67d7c4e81b21f435b2b835e48",
+    "b6d59f07efcd4142b013b9d2f7519261",
+    "c70e5c528b6f4bad8b11a517cdeca831",
+  ].includes(estado.condominio.assinaturaPlanoId);
+  const rotuloAssinar = jaUsouOfertaPainel ? "Assinar agora — R$ 97/mês" : "Assinar agora — 3 meses grátis";
+  async function assinarAgora() {
+    // Abre a aba já no clique (evita bloqueio de popup) e aponta pro
+    // checkout quando o Mercado Pago responder.
+    const abaCheckout = window.open("", "_blank");
+    const d = await acao("assinarMercadoPago", { plano: jaUsouOfertaPainel ? "mensal" : "trial" });
+    if (d?.ok && d.initPoint) {
+      if (abaCheckout) abaCheckout.location.href = d.initPoint;
+      else window.location.href = d.initPoint;
+      setOk(
+        jaUsouOfertaPainel
+          ? "Abrimos o checkout do Mercado Pago. Depois de assinar, sua conta é liberada automaticamente."
+          : "Abrimos o checkout do Mercado Pago. Cadastre o cartão e ganhe 3 meses grátis — nada é cobrado nesse período. Depois de assinar, sua conta é liberada automaticamente."
+      );
+    } else if (abaCheckout) {
+      abaCheckout.close();
+    }
+  }
   const acoesRapidas: { rotulo: string; icone: string; classe: string; aba: Aba }[] = ehSindico
     ? [
         { rotulo: "Nova Reserva", icone: "📅", classe: "acao-verde", aba: "reservas" },
@@ -192,7 +223,13 @@ export default function Painel() {
           <div className="quem">Logado como {usuario.email} · {ehSindico ? "Síndico" : "Morador"}</div>
         </div>
         <div className="espaco" />
-        <span className="selo">{estado.statusAssinatura.texto}</span>
+        {precisaAssinar ? (
+          <button className="selo" onClick={assinarAgora}>{rotuloAssinar} →</button>
+        ) : trialAcabando ? (
+          <button className="selo" onClick={assinarAgora}>{estado.statusAssinatura.texto} · Assinar →</button>
+        ) : (
+          <span className="selo">{estado.statusAssinatura.texto}</span>
+        )}
         <button className="btn pequeno" onClick={() => irPara("ajuda")}>Ajuda / Suporte</button>
         <button className="btn secundario pequeno" onClick={sair}>Sair</button>
       </header>
@@ -229,7 +266,13 @@ export default function Painel() {
             ))}
           </nav>
           <div className="side-rodape">
-            <span className="selo">{estado.statusAssinatura.texto}</span>
+            {precisaAssinar ? (
+              <button className="selo" onClick={assinarAgora}>{rotuloAssinar} →</button>
+            ) : trialAcabando ? (
+              <button className="selo" onClick={assinarAgora}>{estado.statusAssinatura.texto} · Assinar →</button>
+            ) : (
+              <span className="selo">{estado.statusAssinatura.texto}</span>
+            )}
             <button className="btn pequeno" onClick={() => irPara("ajuda")}>Ajuda / Suporte</button>
             <button className="btn secundario pequeno" onClick={sair}>Sair</button>
           </div>
@@ -237,6 +280,32 @@ export default function Painel() {
         <div className="container">
         {erro && <div className="erro">{erro}</div>}
         {ok && <div className="ok-msg">{ok}</div>}
+        {precisaAssinar && (
+          <div className="banner-assinar">
+            <div className="banner-assinar-texto">
+              <strong>{assinaturaCancelada ? "Sua assinatura foi cancelada." : "Seu acesso grátis acabou."}</strong>
+              <span>
+                {jaUsouOfertaPainel
+                  ? " Assine agora para voltar a criar avisos, reservas, cobranças e votações."
+                  : " Assine agora e ganhe 3 meses grátis — você cadastra o cartão, mas nada é cobrado nesse período. Depois, R$ 97/mês, sem fidelidade."}
+              </span>
+            </div>
+            <button className="btn banner-assinar-btn" onClick={assinarAgora}>{rotuloAssinar}</button>
+          </div>
+        )}
+        {trialAcabando && !precisaAssinar && (
+          <div className="banner-assinar suave">
+            <div className="banner-assinar-texto">
+              <strong>Seu acesso grátis acaba em {diasTrial} dia{diasTrial === 1 ? "" : "s"}.</strong>
+              <span>
+                {jaUsouOfertaPainel
+                  ? " Assine agora para continuar sem interrupção."
+                  : " Assine agora e ganhe 3 meses grátis — nada é cobrado nesse período."}
+              </span>
+            </div>
+            <button className="btn banner-assinar-btn" onClick={assinarAgora}>{rotuloAssinar}</button>
+          </div>
+        )}
 
         {aba === "inicio" && (
           <div>
@@ -260,7 +329,7 @@ export default function Painel() {
               <div className="home-teste">
                 {emTrial && diasTrial > 0 ? (
                   <>
-                    <span>👑 Em teste grátis até {dataBR(estado.condominio.trialFim)}</span>
+                    <span>👑 Acesso grátis até {dataBR(estado.condominio.trialFim)}</span>
                     <span className="falta">Faltam {diasTrial} dia{diasTrial === 1 ? "" : "s"}</span>
                   </>
                 ) : (
@@ -2006,7 +2075,7 @@ function AjudaTab({ ehSindico, abrirSuporte }: { ehSindico: boolean; abrirSuport
             <li>Crie os espaços do condomínio na aba Reservas.</li>
             <li>Poste o primeiro aviso no mural e acompanhe quem leu.</li>
             <li>Crie cobranças na aba Cobranças.</li>
-            <li>Quando o teste grátis acabar, assine na aba Plano e FAQ.</li>
+            <li>Quando o acesso grátis acabar, assine pelo botão no topo do painel ou na aba Plano e FAQ — são 3 meses grátis para começar.</li>
           </ol>
         ) : (
           <ol>
