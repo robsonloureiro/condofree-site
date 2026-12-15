@@ -18,9 +18,57 @@ export const COMISSAO_MESES_PROMO = 3;
 export const PLANO_TRIAL_ID = "889f5af67d7c4e81b21f435b2b835e48";
 export const PLANO_PROMOCIONAL_ID = "b6d59f07efcd4142b013b9d2f7519261";
 export const PLANO_MENSAL_ID = "c70e5c528b6f4bad8b11a517cdeca831";
+// Preço por volume (14/12/2026, administradoras/síndicos profissionais,
+// todos com trial de 90 dias): 5–9 condomínios R$ 49, 10–19 R$ 39, 20+ R$ 29.
+export const PLANO_VOLUME5_ID = "881ce9a691204b5fae8dcf3235a0c695";
+export const PLANO_VOLUME10_ID = "1eed3555fec0424080cc36239e765bc6";
+export const PLANO_VOLUME20_ID = "4d018ef81c3249f798a91b1be3a09ac4";
 export const PRECO_TRIAL = 0;
 export const PRECO_PROMOCIONAL = 9.9;
 export const PRECO_MENSAL = 97;
+export const PRECO_VOLUME5 = 49;
+export const PRECO_VOLUME10 = 39;
+export const PRECO_VOLUME20 = 29;
+
+// Valor mensal de cada plano conhecido do Mercado Pago (depois do trial,
+// quando houver). Usado pelo webhook para gravar o valor real assinado no
+// condomínio e pela comissão para projetar sobre o valor certo.
+export const PLANO_VALORES_MENSAIS: Record<string, number> = {
+  [PLANO_TRIAL_ID]: PRECO_MENSAL,
+  [PLANO_MENSAL_ID]: PRECO_MENSAL,
+  [PLANO_PROMOCIONAL_ID]: PRECO_PROMOCIONAL,
+  [PLANO_VOLUME5_ID]: PRECO_VOLUME5,
+  [PLANO_VOLUME10_ID]: PRECO_VOLUME10,
+  [PLANO_VOLUME20_ID]: PRECO_VOLUME20,
+};
+
+// Planos com 3 meses grátis (trial de 90 dias no MP): meses 1–3 a R$ 0.
+const PLANOS_COM_TRIAL = new Set([
+  PLANO_TRIAL_ID,
+  PLANO_VOLUME5_ID,
+  PLANO_VOLUME10_ID,
+  PLANO_VOLUME20_ID,
+]);
+
+// Escolha do condomínio a ativar no webhook do Mercado Pago quando o
+// pagador tem vários condomínios (preço por volume: administradora assina
+// vários com o mesmo e-mail). Candidatos já ordenados do mais antigo para
+// o mais novo. Ordem: (1) já vinculado a este preapproval (renotificação);
+// (2) mais antigo sem assinatura ativa e sem preapproval vinculado;
+// (3) mais antigo com assinatura cancelada (reassinatura). Se todos já
+// tiverem assinatura ativa, devolve null — o webhook não ativa nada, para
+// nunca duplicar assinatura no mesmo condomínio em silêncio.
+export function escolherCondominioParaAtivacao(
+  candidatos: Condominio[],
+  preapprovalId: string,
+): Condominio | null {
+  return (
+    candidatos.find((c) => c.assinaturaPreapprovalId === preapprovalId) ||
+    candidatos.find((c) => c.assinaturaStatus !== "ativa" && !c.assinaturaPreapprovalId) ||
+    candidatos.find((c) => c.assinaturaStatus === "cancelada") ||
+    null
+  );
+}
 
 const COOKIE_VENDEDOR = "condofree-vendedor-token";
 const ARQUIVO_VENDEDORES = "db/vendedores.json";
@@ -129,24 +177,47 @@ export function definirCookieSessaoVendedor(token: string) {
 // da assinatura, para os meses JÁ DECORRIDOS (ganho): se o condomínio está
 // no plano promocional agora, os meses decorridos foram promocionais.
 export function valorMensalidadeNoMes(condominio: Condominio, mes: number): number {
+  const planoId = condominio.assinaturaPlanoId || "";
   // Condomínio preso na promo antiga: todos os meses foram a R$ 9,90.
-  if (condominio.assinaturaPlanoId === PLANO_PROMOCIONAL_ID) return PRECO_PROMOCIONAL;
-  // Plano atual (3 meses grátis): meses 1-3 a R$ 0, depois R$ 97.
-  if (condominio.assinaturaPlanoId === PLANO_TRIAL_ID) {
-    return mes <= COMISSAO_MESES_PROMO ? PRECO_TRIAL : PRECO_MENSAL;
+  if (planoId === PLANO_PROMOCIONAL_ID) return PRECO_PROMOCIONAL;
+  // Planos com 3 meses grátis (trial R$ 97 e volumes R$ 49/39/29):
+  // meses 1-3 a R$ 0, depois o valor do plano assinado.
+  if (PLANOS_COM_TRIAL.has(planoId)) {
+    return mes <= COMISSAO_MESES_PROMO ? PRECO_TRIAL : PLANO_VALORES_MENSAIS[planoId];
   }
   // Plano mensal direto: R$ 97 desde o mês 1 (já usou o trial ou assinou direto).
-  if (condominio.assinaturaPlanoId === PLANO_MENSAL_ID) return PRECO_MENSAL;
+  if (planoId === PLANO_MENSAL_ID) return PRECO_MENSAL;
+  // Plano desconhecido mas com valor gravado pelo webhook: usa o valor real
+  // (com os 3 meses grátis do padrão atual).
+  if (condominio.assinaturaValorMensal) {
+    return mes <= COMISSAO_MESES_PROMO ? PRECO_TRIAL : condominio.assinaturaValorMensal;
+  }
   if (mes <= COMISSAO_MESES_PROMO) return PRECO_PROMOCIONAL;
   return PRECO_MENSAL;
 }
 
 // Valor da mensalidade no mês m para a PROJEÇÃO (meses futuros e total
-// cheio): o caminho padrão é o trial — 3 meses grátis (R$ 0) e R$ 97 depois.
-// É o que dá R$ 1.018,50 de comissão por condomínio nos 24 meses
-// (21 × R$ 48,50).
-export function valorMensalidadeProjetado(mes: number): number {
+// cheio). Sem condomínio, o caminho padrão é o trial — 3 meses grátis
+// (R$ 0) e R$ 97 depois, o que dá R$ 1.018,50 de comissão por condomínio
+// nos 24 meses (21 × R$ 48,50). Com condomínio em plano de volume, projeta
+// sobre o valor do plano dele (R$ 49/39/29), não R$ 97.
+export function valorMensalidadeProjetado(mes: number, condominio?: Condominio): number {
   if (mes <= COMISSAO_MESES_PROMO) return PRECO_TRIAL;
+  if (condominio) {
+    // Só desvia do padrão R$ 97 para plano de volume (ou valor de volume
+    // gravado): promo antiga e demais casos mantêm a projeção histórica.
+    const planoId = condominio.assinaturaPlanoId || "";
+    if (planoId === PLANO_VOLUME5_ID || planoId === PLANO_VOLUME10_ID || planoId === PLANO_VOLUME20_ID) {
+      return PLANO_VALORES_MENSAIS[planoId];
+    }
+    if (
+      condominio.assinaturaValorMensal &&
+      condominio.assinaturaValorMensal !== PRECO_MENSAL &&
+      condominio.assinaturaValorMensal !== PRECO_PROMOCIONAL
+    ) {
+      return condominio.assinaturaValorMensal;
+    }
+  }
   return PRECO_MENSAL;
 }
 
@@ -199,12 +270,12 @@ export function calcularComissoes(condominios: Condominio[]): ResumoComissoes {
     }
     let aReceber = 0;
     for (let m = decorridos + 1; m <= COMISSAO_MESES; m++) {
-      aReceber += valorMensalidadeProjetado(m) * COMISSAO_TAXA;
+      aReceber += valorMensalidadeProjetado(m, c) * COMISSAO_TAXA;
     }
     if (c.assinaturaStatus !== "ativa") aReceber = 0;
     let projecao = 0;
     for (let m = 1; m <= COMISSAO_MESES; m++) {
-      projecao += valorMensalidadeProjetado(m) * COMISSAO_TAXA;
+      projecao += valorMensalidadeProjetado(m, c) * COMISSAO_TAXA;
     }
     const comissaoMensalAtual =
       c.assinaturaStatus === "trial"
@@ -279,10 +350,10 @@ export function gerarExtrato(condominios: Condominio[]): LinhaExtrato[] {
             : "a_receber";
       const valor =
         c.assinaturaStatus === "trial"
-          ? valorMensalidadeProjetado(m) * COMISSAO_TAXA
+          ? valorMensalidadeProjetado(m, c) * COMISSAO_TAXA
           : m <= decorridos
             ? valorMensalidadeNoMes(c, m) * COMISSAO_TAXA
-            : valorMensalidadeProjetado(m) * COMISSAO_TAXA;
+            : valorMensalidadeProjetado(m, c) * COMISSAO_TAXA;
       const dataISO = somarMeses(inicio, m - 1);
       linhas.push({
         mes: m,

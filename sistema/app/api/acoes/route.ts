@@ -25,6 +25,24 @@ const PLANOS_MP = {
     initPoint:
       "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=c70e5c528b6f4bad8b11a517cdeca831",
   },
+  // Preço por volume (14/12/2026): oferta negociada com administradora /
+  // síndico profissional — NÃO exposta na UI do síndico comum. Todos com
+  // trial de 90 dias: 5–9 condomínios R$ 49, 10–19 R$ 39, 20+ R$ 29.
+  volume5: {
+    id: "881ce9a691204b5fae8dcf3235a0c695",
+    initPoint:
+      "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=881ce9a691204b5fae8dcf3235a0c695",
+  },
+  volume10: {
+    id: "1eed3555fec0424080cc36239e765bc6",
+    initPoint:
+      "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=1eed3555fec0424080cc36239e765bc6",
+  },
+  volume20: {
+    id: "4d018ef81c3249f798a91b1be3a09ac4",
+    initPoint:
+      "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_plan_id=4d018ef81c3249f798a91b1be3a09ac4",
+  },
 } as const;
 
 // Descrição do lançamento no Financeiro: a cobrança é da unidade, então
@@ -737,7 +755,30 @@ export async function POST(req: NextRequest) {
     // ---------- Assinatura ----------
     case "assinarMercadoPago": {
       if (!ehSindico) return Response.json({ ok: false, erro: "Só o síndico assina o plano." }, { status: 403 });
-      const plano = args.plano === "mensal" ? PLANOS_MP.mensal : PLANOS_MP.trial;
+      // Volume é oferta negociada (administradora/síndico profissional):
+      // só assina quem o dono aprovou, e só na faixa exata aprovada.
+      // Sem aprovação (ou faixa diferente da aprovada) → 403.
+      if (args.plano === "volume5" || args.plano === "volume10" || args.plano === "volume20") {
+        const c = dados.condominio;
+        if (!c.volumeAprovado || c.volumePlano !== args.plano) {
+          return Response.json(
+            { ok: false, erro: "Plano por volume é liberado após negociação com a equipe CondoFree. Fale com a gente no WhatsApp." },
+            { status: 403 },
+          );
+        }
+      }
+      // Default (e legado "promocional") = trial R$ 97. Volume só quando
+      // pedido explicitamente (negociação com administradora).
+      const plano =
+        args.plano === "mensal"
+          ? PLANOS_MP.mensal
+          : args.plano === "volume5"
+            ? PLANOS_MP.volume5
+            : args.plano === "volume10"
+              ? PLANOS_MP.volume10
+              : args.plano === "volume20"
+                ? PLANOS_MP.volume20
+                : PLANOS_MP.trial;
       return Response.json({ ok: true, initPoint: plano.initPoint, planoId: plano.id });
     }
     case "cancelarAssinatura": {

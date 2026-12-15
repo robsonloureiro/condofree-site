@@ -19,9 +19,15 @@ export interface Condominio {
   trialFim: string; // ISO date
   assinaturaStatus: "trial" | "ativa" | "vencida" | "cancelada";
   assinaturaPlanoId?: string | null;
+  assinaturaValorMensal?: number | null; // valor mensal do plano assinado (97, 49, 39, 29...), gravado pelo webhook
   assinaturaPreapprovalId?: string | null;
   assinaturaInicio?: string | null; // ISO date da primeira ativação (primeiro pagamento)
   vendedorId?: string | null; // vendedor que fechou este condomínio
+  // Preço por volume (administradora/síndico profissional): só assina na
+  // faixa negociada depois que o dono aprova aqui. Sem aprovação, a API
+  // recusa volume5/10/20 — síndico comum não pega R$ 29 direto.
+  volumeAprovado?: boolean;
+  volumePlano?: "volume5" | "volume10" | "volume20" | null; // faixa exata aprovada
   mpConfig?: { accessToken?: string } | null;
   pixChave?: string | null; // Pix do condomínio para receber as cobranças
   cobrancaRecorrente?: { dia: number; valor: number; descricao: string } | null;

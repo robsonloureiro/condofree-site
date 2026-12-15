@@ -50,6 +50,8 @@ export async function GET() {
     assinaturaStatus: c.assinaturaStatus,
     assinaturaPlanoId: c.assinaturaPlanoId || null,
     vendedorId: c.vendedorId || null,
+    volumeAprovado: !!c.volumeAprovado,
+    volumePlano: c.volumePlano || null,
   }));
   return Response.json({
     ok: true,
@@ -164,6 +166,34 @@ export async function PATCH(req: NextRequest) {
       await salvarDados(dados);
     }
     return Response.json({ ok: true });
+  }
+
+  // Aprovar/desaprovar preço por volume de um condomínio (negociação com
+  // administradora/síndico profissional). volumePlano: "volume5" |
+  // "volume10" | "volume20" para aprovar naquela faixa exata; null para
+  // revogar. Sem aprovação, assinarMercadoPago recusa os planos de volume.
+  if (acao === "volume") {
+    const { condominioId, volumePlano } = body as {
+      condominioId: string;
+      volumePlano: "volume5" | "volume10" | "volume20" | null;
+    };
+    if (!condominioId) return Response.json({ ok: false, erro: "Informe o condomínio." }, { status: 400 });
+    if (volumePlano !== null && !["volume5", "volume10", "volume20"].includes(volumePlano)) {
+      return Response.json({ ok: false, erro: "Faixa de volume inválida." }, { status: 400 });
+    }
+    const condominios = await listarCondominios();
+    const c = condominios.find((x) => x.id === condominioId);
+    if (!c) return Response.json({ ok: false, erro: "Condomínio não encontrado." }, { status: 404 });
+    c.volumeAprovado = !!volumePlano;
+    c.volumePlano = volumePlano || null;
+    await salvarCondominios(condominios);
+    const dados = await carregarDados(condominioId);
+    if (dados) {
+      dados.condominio.volumeAprovado = !!volumePlano;
+      dados.condominio.volumePlano = volumePlano || null;
+      await salvarDados(dados);
+    }
+    return Response.json({ ok: true, volumeAprovado: !!volumePlano, volumePlano: volumePlano || null });
   }
 
   return Response.json({ ok: false, erro: "Ação desconhecida." }, { status: 400 });
