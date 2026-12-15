@@ -1793,7 +1793,7 @@ function BotaoInstalarApp() {
 
   return (
     <>
-      <button className="btn" onClick={instalar}>📱 Baixar o app</button>
+      <button className="btn" onClick={instalar}>📱 Instalar app</button>
       {msg && <span style={{ color: "#5b6b7d", fontSize: 14, flexBasis: "100%" }}>{msg}</span>}
     </>
   );
@@ -1857,7 +1857,7 @@ function BannerInstalar() {
       <div style={{ flex: 1 }}>
         <div style={{ fontWeight: 800 }}>Instalar o CondoFree como app</div>
         <div style={{ fontSize: 13, opacity: 0.85 }}>
-          {msgIos || ehIos ? "No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "Abre em tela cheia, como aplicativo, sem baixar nada da loja."}
+          {msgIos || ehIos ? "No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”." : "Abre em tela cheia, direto da tela inicial do celular."}
         </div>
       </div>
       <button onClick={instalar} style={{ background: "#22a06b", color: "#fff", border: 0, borderRadius: 10, padding: "10px 14px", fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>Instalar</button>
@@ -2016,7 +2016,7 @@ function AppENotificacoes({ ehSindico }: { ehSindico: boolean }) {
       <p>
         {instalado
           ? "O CondoFree já está instalado como app neste aparelho."
-          : "Instale o CondoFree na tela inicial: abre em tela cheia, como aplicativo, sem baixar nada da loja."}
+          : "Instale o CondoFree na tela inicial: abre em tela cheia, direto do celular."}
       </p>
       {!instalado && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
